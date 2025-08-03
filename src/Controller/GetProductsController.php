@@ -6,30 +6,30 @@ namespace Raketa\BackendTestTask\Controller;
 
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Raketa\BackendTestTask\Interfaces\ProductServiceInterface;
 use Raketa\BackendTestTask\View\ProductsView;
 
 readonly class GetProductsController
 {
     public function __construct(
-        private ProductsView $productsVew
-    ) {
-    }
+        private ProductServiceInterface $productService,
+        private ProductsView $productsView
+    ) {}
 
     public function get(RequestInterface $request): ResponseInterface
     {
-        $response = new JsonResponse();
+        try {
+            $data = new ProductListData(
+                category: $request->getQueryParams()['category'] ?? '',
+                limit: (int)($request->getQueryParams()['limit'] ?? 0),
+                offset: (int)($request->getQueryParams()['offset'] ?? 0)
+            );
 
-        $rawRequest = json_decode($request->getBody()->getContents(), true);
+            $products = $this->productService->getProductsByCategory($data);
+            return $this->productsView->render($products);
 
-        $response->getBody()->write(
-            json_encode(
-                $this->productsVew->toArray($rawRequest['category']),
-                JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
-            )
-        );
-
-        return $response
-            ->withHeader('Content-Type', 'application/json; charset=utf-8')
-            ->withStatus(200);
+        } catch (\InvalidArgumentException $e) {
+            return $this->productsView->renderError($e->getMessage(), 400);
+        }
     }
 }
